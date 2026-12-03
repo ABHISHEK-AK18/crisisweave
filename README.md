@@ -1,6 +1,6 @@
 # CrisisWeave — Community Crisis Simulation and Response Intelligence
 
-**BMS Institute of Technology and Management (BMSIT&M)**  
+**BMSrinivas Institute of Technology and Management (BMSIT&M)**  
 Department of Computer Science and Engineering | Societal Project (2026–27)  
 **Domain:** Safety, Accessibility and Social Inclusion (SDG 11 — Target 11.5)  
 **Batch 18:** Shravana A N (`1TD25CS277`), Abhishek A K (`1TE25CS009`), Mourya Reddy T M (`1TE25CS165`), Prajwal N Poojari (`26UG1BYCS483-T`)  
