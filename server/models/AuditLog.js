@@ -14,6 +14,9 @@ const AuditLogSchema = new mongoose.Schema({
       'HUMAN_URGENCY_OVERRIDE',
       'TEAM_DISPATCHED',
       'TEAM_STATUS_UPDATED',
+      'ROUTE_CHANGED',
+      'GPS_MODE_CHANGED',
+      'MISSION_COMPLETED',
       'SIMULATION_RUN',
       'CONFIG_UPDATED',
       'USER_UPDATED'

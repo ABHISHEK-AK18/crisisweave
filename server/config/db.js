@@ -19,7 +19,8 @@ async function connectDB(uriOverride) {
 
   mongoose.set('strictQuery', true);
   await mongoose.connect(uri, {
-    serverSelectionTimeoutMS: 5000
+    serverSelectionTimeoutMS: process.env.NODE_ENV === 'production' ? 20000 : 5000,
+    family: 0
   });
   activeUri = uri;
   return mongoose.connection;

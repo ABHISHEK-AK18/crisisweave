@@ -11,8 +11,8 @@ const router = express.Router();
 router.get('/', async (req, res, next) => {
   try {
     const zones = await AffectedZone.find({})
-      .populate('assignedTeamIds', 'teamCode name status etaMinutes distanceRemainingKm currentLocation')
-      .populate('reportIds', 'reportCode channel category severityReported description location affectedPeopleCount accessibilityNeeds isDuplicate duplicateReason reportedAt status')
+      .populate('assignedTeamIds', 'teamCode name status etaMinutes distanceRemainingKm currentLocation trackingMode simulationState')
+      .populate('reportIds', 'reportCode channel category severityReported description location affectedPeopleCount accessibilityNeeds isDuplicate duplicateReason reportedAt status voiceRecording')
       .sort({ effectiveUrgencyScore: -1, lastReportedAt: -1 });
     res.json({ zones });
   } catch (err) {

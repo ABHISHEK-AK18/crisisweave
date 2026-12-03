@@ -299,10 +299,16 @@ body {
 
 .leaflet-canvas {
   width: 100%;
-  height: 450px;
-  border-radius: 8px;
+  height: 580px;
+  border-radius: 10px;
   border: 1px solid var(--border);
   z-index: 1;
+}
+
+@media (max-width: 768px) {
+  .leaflet-canvas {
+    height: 400px;
+  }
 }
 
 .map-legend {
@@ -780,3 +786,422 @@ input, select, textarea {
 
 .toast.error { background: #991b1b; }
 .toast.success { background: #166534; }
+
+
+/* Delivery-style Live Map HUD & Markers */
+.map-canvas-wrap {
+  position: relative;
+}
+
+.map-live-hud {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 500;
+  background: rgba(15, 23, 42, 0.92);
+  color: #f8fafc;
+  border-radius: 10px;
+  padding: 10px 14px;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.32);
+  backdrop-filter: blur(6px);
+  border: 1px solid rgba(148, 163, 184, 0.3);
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.hud-team {
+  font-weight: 700;
+  font-size: 0.92rem;
+  margin-right: 6px;
+}
+
+.hud-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 6px 0;
+}
+
+.hud-metrics strong {
+  display: block;
+  font-size: 1rem;
+  color: #ffffff;
+}
+
+.hud-label {
+  font-size: 0.72rem;
+  color: #cbd5e1;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.hud-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  overflow: hidden;
+}
+
+.map-live-hud .hud-progress-track {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.hud-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #2563eb, #22c55e);
+  transition: width 0.5s ease;
+}
+
+.hud-dest {
+  font-size: 0.78rem;
+  color: #e2e8f0;
+  margin-top: 5px;
+}
+
+/* Custom Leaflet Markers */
+.cw-team-divicon, .cw-incident-divicon {
+  background: transparent;
+  border: 0;
+}
+
+.cw-team-marker {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  border-radius: 999px;
+  padding: 3px 8px;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
+  white-space: nowrap;
+}
+
+.cw-team-selected {
+  outline: 3px solid #facc15;
+  transform: scale(1.06);
+}
+
+.cw-team-moving {
+  animation: cwTeamPulse 1.6s infinite;
+}
+
+.cw-team-arrow {
+  display: inline-block;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.cw-team-mode {
+  font-size: 9px;
+  background: rgba(0, 0, 0, 0.28);
+  padding: 1px 4px;
+  border-radius: 4px;
+}
+
+.cw-incident-pin {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+}
+
+.cw-incident-pulse {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(220, 38, 38, 0.35);
+  animation: cwIncidentPulse 1.8s infinite;
+}
+
+.cw-incident-core {
+  position: relative;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #dc2626;
+  color: #ffffff;
+  border: 2px solid #ffffff;
+  display: grid;
+  place-items: center;
+  font-weight: 900;
+  font-size: 12px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.cw-incident-pin.is-focused .cw-incident-core {
+  transform: scale(1.15);
+  outline: 2px solid #fef08a;
+}
+
+.cw-incident-tag {
+  position: absolute;
+  top: -14px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: #991b1b;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+@keyframes cwIncidentPulse {
+  0% { transform: scale(0.8); opacity: 0.9; }
+  70% { transform: scale(1.45); opacity: 0.1; }
+  100% { transform: scale(1.5); opacity: 0; }
+}
+
+@keyframes cwTeamPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(37, 99, 235, 0.65); }
+  50% { box-shadow: 0 0 0 8px rgba(37, 99, 235, 0); }
+}
+
+.legend-dot.incident { background: #dc2626; }
+.legend-dot.route-active { background: #2563eb; border-radius: 2px; width: 16px; height: 4px; vertical-align: middle; }
+.legend-dot.route-alt { background: #64748b; border-radius: 2px; width: 16px; height: 4px; vertical-align: middle; border-top: 2px dashed #64748b; }
+
+/* Rescue Operations Tracking Side Panel */
+.tracking-side-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 760px;
+  overflow-y: auto;
+}
+
+.rot-assign-card {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 12px;
+}
+
+.rot-section-title {
+  font-size: 0.82rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--primary);
+  margin-bottom: 6px;
+}
+
+.rot-section {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.rot-teams-switcher {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 6px;
+}
+
+.rot-team-pill {
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 9px;
+  background: var(--surface-alt);
+  color: var(--text);
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.rot-team-pill.selected {
+  border: 2px solid #2563eb;
+  background: #eff6ff;
+  box-shadow: 0 2px 8px rgba(37, 99, 235, 0.16);
+}
+
+body.high-contrast .rot-team-pill.selected {
+  background: #1e293b;
+}
+
+.rot-pill-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px;
+}
+
+.rot-pill-name {
+  font-size: 0.78rem;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.rot-pill-meta {
+  font-size: 0.73rem;
+  color: var(--text-muted);
+}
+
+.rot-detail-card {
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 12px;
+  background: var(--surface-alt);
+}
+
+.rot-mode-banner {
+  margin-top: 8px;
+  padding: 6px 10px;
+  border-radius: 7px;
+  font-size: 0.8rem;
+}
+
+.rot-mode-banner.sim {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+.rot-mode-banner.real {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.rot-kpi-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.rot-kpi {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+
+.rot-kpi strong {
+  display: block;
+  font-size: 1.05rem;
+  color: var(--primary);
+}
+
+.rot-coords-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 0.78rem;
+}
+
+.rot-incident-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid #dc2626;
+  border-radius: 7px;
+  padding: 8px 10px;
+  font-size: 0.82rem;
+}
+
+.rot-routes-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 6px;
+}
+
+.rot-route-chip {
+  text-align: left;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  padding: 7px 10px;
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 0.8rem;
+}
+
+.rot-route-chip.active {
+  border: 2px solid #2563eb;
+  background: #eff6ff;
+}
+
+body.high-contrast .rot-route-chip.active {
+  background: #1e293b;
+}
+
+.rot-warning-note {
+  background: #fff7ed;
+  color: #9a3412;
+  border: 1px solid #fdba74;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 0.77rem;
+  margin-bottom: 6px;
+}
+
+.rot-preview-box {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--border);
+}
+
+.rot-audio-box {
+  margin-top: 8px;
+  padding: 7px 8px;
+  border-radius: 6px;
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  font-size: 0.78rem;
+}
+
+/* Status Badges */
+.badge-status-available { background: #dcfce7; color: #166534; }
+.badge-status-assigned { background: #e0f2fe; color: #075985; }
+.badge-status-enroute { background: #dbeafe; color: #1d4ed8; }
+.badge-status-arrived { background: #fef9c3; color: #854d0e; }
+.badge-status-completed { background: #ccfbf1; color: #0f766e; }
+.badge-gps-real { background: #16a34a; color: #ffffff; }
+.badge-gps-sim { background: #f59e0b; color: #1e293b; }
+
+/* Customer Emergency Voice Recorder */
+.voice-recorder-box {
+  border: 1.5px dashed #ef4444;
+  border-radius: 8px;
+  padding: 10px 12px;
+  background: #fef2f2;
+  color: #7f1d1d;
+}
+
+body.high-contrast .voice-recorder-box {
+  background: #1f2937;
+  color: #fecaca;
+}
+
+.voice-rec-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.86rem;
+}
+
+.rec-timer {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-weight: 700;
+  background: #991b1b;
+  color: #ffffff;
+  padding: 2px 7px;
+  border-radius: 999px;
+  font-size: 0.78rem;
+}

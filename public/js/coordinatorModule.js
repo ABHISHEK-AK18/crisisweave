@@ -255,24 +255,34 @@
       card.className = 'item-card';
       const dirUrl = t.googleMapsLinks?.directionsUrl || `https://www.google.com/maps/search/?api=1&query=${t.currentLocation.lat},${t.currentLocation.lng}`;
       const suppliesStr = (t.carriedSupplies || []).map((s) => `${s.quantity} ${s.unit} ${s.itemName}`).join(', ');
+      const statusText = t.statusLabel || t.status;
+      const isAvail = t.status === 'AVAILABLE';
 
       card.innerHTML = `
         <div class="card-top">
           <strong>${t.teamCode}: ${t.name}</strong>
-          <span class="badge ${t.status === 'AVAILABLE' ? 'badge-success' : 'badge-HIGH'}">${t.status}</span>
+          <span class="badge ${isAvail ? 'badge-success' : 'badge-HIGH'}">${statusText}</span>
         </div>
         <div class="hint-text">
-          Spec: ${t.specialization} &bull; Crew: ${t.personnelCount} &bull; GPS: ${t.currentLocation.lat.toFixed(4)}, ${t.currentLocation.lng.toFixed(4)}
-          ${t.targetLocation?.zoneName ? `<br/>Target: <strong>${t.targetLocation.zoneName}</strong> &bull; Progress: ${t.progressPercent}% &bull; Remaining: ${t.distanceRemainingKm} km (ETA ${t.etaMinutes}m)` : ''}
+          Mode: <strong>${t.trackingMode === 'REAL_GPS' ? 'Real GPS' : 'Simulated'}</strong> &bull; Spec: ${t.specialization} &bull; Crew: ${t.personnelCount} &bull; Coords: ${t.currentLocation.lat.toFixed(4)}, ${t.currentLocation.lng.toFixed(4)}
+          ${t.targetLocation?.zoneName ? `<br/>Target: <strong>${t.targetLocation.zoneName}</strong> &bull; Progress: ${Math.round(t.progressPercent || 0)}% &bull; Remaining: ${t.distanceRemainingKm} km (ETA ${t.etaMinutes}m)` : ''}
           ${suppliesStr ? `<br/>Supplies: ${suppliesStr}` : ''}
           ${t.assignmentExplanation ? `<br/><em>${t.assignmentExplanation}</em>` : ''}
         </div>
         <div class="btn-row" style="margin-top:6px;">
-          <a href="${dirUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Track in Google Maps</a>
-          ${t.status === 'EN_ROUTE' ? `<button type="button" class="btn btn-outline btn-sm" data-status-btn="ON_SITE">Mark On-Site</button>` : ''}
-          ${t.status !== 'AVAILABLE' ? `<button type="button" class="btn btn-outline btn-sm" data-status-btn="AVAILABLE">Resolve &amp; Return Available</button>` : ''}
+          <button type="button" class="btn btn-primary btn-sm" data-track-team="${t._id}">Track Operation</button>
+          <a href="${dirUrl}" target="_blank" rel="noopener" class="btn btn-outline btn-sm">Google Maps</a>
+          ${t.status === 'EN_ROUTE' ? `<button type="button" class="btn btn-outline btn-sm" data-status-btn="ARRIVED">Mark Arrived</button>` : ''}
+          ${(t.status === 'ARRIVED' || t.status === 'ON_SITE') ? `<button type="button" class="btn btn-outline btn-sm" data-status-btn="MISSION_COMPLETED">Mission Completed</button>` : ''}
+          ${t.status !== 'AVAILABLE' ? `<button type="button" class="btn btn-outline btn-sm" data-status-btn="AVAILABLE">Return Available</button>` : ''}
         </div>
       `;
+
+      card.querySelector('[data-track-team]').addEventListener('click', () => {
+        if (window.CrisisWeaveTracking) {
+          window.CrisisWeaveTracking.selectTeam(t._id, true);
+        }
+      });
 
       card.querySelectorAll('[data-status-btn]').forEach((btn) => {
         btn.addEventListener('click', async () => {

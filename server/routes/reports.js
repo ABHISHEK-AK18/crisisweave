@@ -4,6 +4,7 @@ const AuditLog = require('../models/AuditLog');
 const { parseEmergencySms } = require('../services/smsParser');
 const { reclusterActiveReports } = require('../services/clusteringService');
 const { rescoreAllZones } = require('../services/urgencyService');
+const { emitEvent } = require('../socket');
 
 const router = express.Router();
 
@@ -78,6 +79,16 @@ function buildReportPayload(body) {
       syncedAt: body.wasQueuedOffline ? new Date() : null,
       clientQueueId: body.clientQueueId || body.offlineMeta?.clientQueueId || ''
     },
+    voiceRecording: body.voiceRecording && body.voiceRecording.audioDataUrl
+      ? {
+          hasAudio: true,
+          mimeType: String(body.voiceRecording.mimeType || 'audio/webm'),
+          durationSeconds: Math.max(0, Number(body.voiceRecording.durationSeconds) || 0),
+          transcript: String(body.voiceRecording.transcript || ''),
+          audioDataUrl: String(body.voiceRecording.audioDataUrl),
+          recordedAt: body.voiceRecording.recordedAt ? new Date(body.voiceRecording.recordedAt) : new Date()
+        }
+      : { hasAudio: false },
     reportedAt: body.reportedAt ? new Date(body.reportedAt) : new Date()
   };
 }
@@ -118,6 +129,8 @@ router.post('/', async (req, res, next) => {
     await reclusterActiveReports({ role: 'System', name: 'Auto-Clustering Pipeline' });
     const zones = await rescoreAllZones();
     const updatedReport = await Report.findById(created._id).populate('clusterId');
+
+    emitEvent('report:created', { report: updatedReport, zonesUpdated: zones.length });
 
     res.status(201).json({
       report: updatedReport,
@@ -167,6 +180,8 @@ router.post('/sync-offline', async (req, res, next) => {
 
     await reclusterActiveReports({ role: 'System', name: 'Offline Sync Clustering' });
     const zones = await rescoreAllZones();
+
+    emitEvent('reports:synced', { syncedCount: savedReports.length, zonesUpdated: zones.length });
 
     res.status(201).json({
       syncedCount: savedReports.length,

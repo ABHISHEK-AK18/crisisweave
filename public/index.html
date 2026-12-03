@@ -21,6 +21,10 @@
     </div>
 
     <div class="header-controls">
+      <button id="open-quick-report-btn" type="button" class="btn btn-danger btn-sm" title="Report an emergency with optional voice audio recording">
+        + Report Emergency (Voice/SOS)
+      </button>
+
       <!-- External Weather Telemetry Pill -->
       <div id="weather-pill" class="telemetry-pill" aria-live="polite" title="External Weather Data API">
         <span class="pill-dot"></span>
@@ -102,51 +106,96 @@
       </div>
     </section>
 
-    <!-- TAB 1: RESPONSE DASHBOARD, CLUSTERING, URGENCY & MAP TRACKING -->
+    <!-- TAB 1: RESPONSE DASHBOARD, RESCUE OPERATIONS TRACKING & LIVE MAP -->
     <section id="tab-dashboard" class="tab-panel active" aria-label="Response Dashboard">
       <div class="dashboard-grid">
-        <!-- Left Column: Interactive Map (Leaflet + Google Maps / OSM layers) -->
+        <!-- Left Column: Large Interactive Delivery-Style Tracking Map (Leaflet + OpenStreetMap) -->
         <div class="panel map-panel">
           <div class="panel-header">
             <div>
               <h2>Live Crisis &amp; Rescue Tracking Map</h2>
-              <p class="panel-desc">Affected zones, clustered reports, supply depots &amp; live rescue unit GPS tracking.</p>
+              <p class="panel-desc">Delivery-style live rescue tracking on OpenStreetMap with OSRM road routes &amp; active incidents.</p>
             </div>
             <div class="map-toolbar">
               <label for="map-layer-select" class="sr-only">Map Layer Provider</label>
               <select id="map-layer-select" aria-label="Map Tile Provider">
+                <option value="osm_standard" selected>OpenStreetMap (Standard)</option>
                 <option value="google_roadmap">Google Maps (Street)</option>
                 <option value="google_hybrid">Google Maps (Hybrid Satellite)</option>
-                <option value="osm_standard">OpenStreetMap (Standard)</option>
               </select>
-              <button id="advance-tracking-btn" type="button" class="btn btn-primary btn-sm">Step GPS Tracking</button>
-              <button id="auto-track-btn" type="button" class="btn btn-outline btn-sm" aria-pressed="false">Auto-Track: OFF</button>
+              <button id="advance-tracking-btn" type="button" class="btn btn-outline btn-sm" title="Manually advance one simulation step">Step Sim</button>
+              <button id="auto-track-btn" type="button" class="btn btn-outline btn-sm hidden" aria-pressed="false">Auto-Track: OFF</button>
             </div>
           </div>
 
           <div class="map-search-row">
-            <input id="map-search-input" type="text" placeholder="Search Bengaluru landmark or address (Google/OSM Geocode)..." aria-label="Search location" />
+            <input id="map-search-input" type="text" placeholder="Search Bengaluru landmark or address (OSM Nominatim / Gazetteer)..." aria-label="Search location" />
             <button id="map-search-btn" type="button" class="btn btn-outline btn-sm">Locate</button>
             <button id="recluster-btn" type="button" class="btn btn-outline btn-sm">Re-Cluster &amp; Score</button>
+            <button id="dash-quick-sos-btn" type="button" class="btn btn-danger btn-sm">Voice SOS Report</button>
           </div>
 
-          <div id="main-map" class="leaflet-canvas" role="region" aria-label="CrisisWeave Interactive Map"></div>
+          <div class="map-canvas-wrap">
+            <div id="main-map" class="leaflet-canvas" role="region" aria-label="CrisisWeave Interactive Map"></div>
+            <div id="map-live-hud" class="map-live-hud hidden" aria-live="polite"></div>
+          </div>
 
           <div class="map-legend">
+            <span><i class="legend-dot incident"></i> Emergency / Incident (Red)</span>
+            <span><i class="legend-dot team"></i> Rescue Team (Blue)</span>
+            <span><i class="legend-dot route-active"></i> Active OSRM Route</span>
+            <span><i class="legend-dot route-alt"></i> Alternative Route (Click to switch)</span>
             <span><i class="legend-dot critical"></i> Critical Zone</span>
-            <span><i class="legend-dot high"></i> High Zone</span>
-            <span><i class="legend-dot medium"></i> Medium Zone</span>
-            <span><i class="legend-dot team"></i> Rescue Unit (Live GPS)</span>
             <span><i class="legend-dot depot"></i> Supply Depot</span>
-            <span><i class="legend-dot dup"></i> Duplicate Report</span>
           </div>
         </div>
 
-        <!-- Right Column: Urgency Prioritization Queue + Clustering + Dispatch -->
+        <!-- Right Column: Dedicated Rescue Operations Tracking Side Panel -->
+        <aside class="panel tracking-side-panel" aria-label="Rescue Operations Tracking">
+          <div class="panel-header">
+            <div>
+              <h2>Rescue Operations Tracking</h2>
+              <p class="panel-desc">Assign teams, compare OSRM routes, simulate movement or stream real GPS.</p>
+            </div>
+            <span id="socket-status-badge" class="badge badge-success">Live Socket</span>
+          </div>
+
+          <!-- Assign Emergency to Available Rescue Team -->
+          <div class="rot-assign-card">
+            <div class="rot-section-title">Assign Rescue Team to Emergency</div>
+            <div class="form-group">
+              <label for="rot-emergency-select">Emergency Report / Affected Zone</label>
+              <select id="rot-emergency-select"></select>
+            </div>
+            <div class="form-group" style="margin-top:6px;">
+              <label for="rot-team-select">Available Rescue Team</label>
+              <select id="rot-team-select"></select>
+            </div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button id="rot-preview-route-btn" type="button" class="btn btn-outline btn-sm">Preview OSRM Route</button>
+              <button id="rot-assign-btn" type="button" class="btn btn-primary btn-sm">Assign Team</button>
+              <button id="rot-assign-start-btn" type="button" class="btn btn-danger btn-sm">Assign &amp; Start Sim</button>
+            </div>
+            <div id="rot-preview-box" class="rot-preview-box hidden"></div>
+          </div>
+
+          <!-- Multiple Rescue Teams Switcher -->
+          <div class="rot-section">
+            <div class="rot-section-title">All Rescue Units &amp; Active Operations (Click to track)</div>
+            <div id="rot-teams-switcher" class="rot-teams-switcher"></div>
+          </div>
+
+          <!-- Selected Team Live Telemetry & Controls -->
+          <div id="rot-selected-detail" class="rot-selected-detail" aria-live="polite"></div>
+        </aside>
+      </div>
+
+      <!-- Bottom Row: Prioritized Affected Zones + Fleet/Supplies -->
+      <div class="two-col-grid">
         <div class="panel queue-panel">
           <div class="panel-header">
             <div>
-              <h2>Prioritized Affected Zones</h2>
+              <h3>Prioritized Affected Zones</h3>
               <p class="panel-desc">Every automated score is explainable and human-overridable.</p>
             </div>
             <button id="open-merge-btn" type="button" class="btn btn-outline btn-sm">Merge Zones</button>
@@ -167,27 +216,16 @@
 
           <div id="zones-list" class="scroll-stack" aria-live="polite"></div>
         </div>
-      </div>
-
-      <!-- Bottom Row: Rescue Teams Tracking & Relief Supplies Inventory -->
-      <div class="two-col-grid">
-        <div class="panel">
-          <div class="panel-header">
-            <div>
-              <h3>Rescue Teams &amp; Google Maps Tracking</h3>
-              <p class="panel-desc">Live GPS status, ETA, route progress, and one-click Google Maps directions.</p>
-            </div>
-          </div>
-          <div id="teams-list" class="cards-list"></div>
-        </div>
 
         <div class="panel">
           <div class="panel-header">
             <div>
-              <h3>Relief Supply Depots &amp; Accessibility Kits</h3>
-              <p class="panel-desc">Inventory automatically updates on dispatch; restockable by coordinators.</p>
+              <h3>Fleet Overview &amp; Relief Supply Depots</h3>
+              <p class="panel-desc">Active assignments, live status, and depot inventory (updates on dispatch).</p>
             </div>
           </div>
+          <div id="teams-list" class="cards-list" style="margin-bottom:14px;"></div>
+          <h4 class="section-subtitle">Relief Supply Depots &amp; Accessibility Kits</h4>
           <div id="supplies-list" class="cards-list"></div>
         </div>
       </div>
@@ -280,8 +318,22 @@
             </div>
 
             <div class="form-group">
-              <label for="report-description">4. Describe the Problem Clearly</label>
+              <label for="report-description">4. Describe the Problem Clearly (or Record Voice SOS below)</label>
               <textarea id="report-description" rows="3" required placeholder="Example: Ground floor flooded up to 4 feet, elderly couple needs evacuation boat."></textarea>
+            </div>
+
+            <div class="voice-recorder-box">
+              <div class="voice-rec-header">
+                <strong>Optional: Record Emergency Audio Message</strong>
+                <span id="cit-rec-timer" class="rec-timer">00:00</span>
+              </div>
+              <p id="cit-rec-status" class="hint-text" style="margin:4px 0 8px;">Ready to record emergency voice note (optional).</p>
+              <div class="btn-row">
+                <button id="cit-rec-start" type="button" class="btn btn-danger btn-sm">Start Recording</button>
+                <button id="cit-rec-stop" type="button" class="btn btn-outline btn-sm" disabled>Stop Recording</button>
+                <button id="cit-rec-clear" type="button" class="btn btn-outline btn-sm hidden">Clear Audio</button>
+              </div>
+              <audio id="cit-rec-audio" controls class="hidden" style="width:100%;margin-top:6px;"></audio>
             </div>
 
             <button type="submit" class="btn btn-danger btn-lg">Submit Emergency Report</button>
@@ -602,9 +654,93 @@
     </form>
   </dialog>
 
+  <!-- Dashboard Customer / Citizen Quick Emergency Report + Audio Recording Modal -->
+  <dialog id="quick-report-modal" class="cw-dialog" aria-labelledby="quick-report-modal-title">
+    <form method="dialog" id="quick-report-form" class="stacked-form">
+      <div class="dialog-header">
+        <h3 id="quick-report-modal-title">Report Emergency (with Voice Audio Recording)</h3>
+        <button type="button" id="close-quick-report-modal" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="qr-category">Emergency Category</label>
+          <select id="qr-category">
+            <option value="flood">Flood / Waterlogging</option>
+            <option value="trapped">People Trapped</option>
+            <option value="medical">Medical Emergency</option>
+            <option value="fire">Fire / Smoke</option>
+            <option value="landslide">Landslide / Collapse</option>
+            <option value="road_blocked">Road Blocked</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label for="qr-name">Reporter Name</label>
+          <input id="qr-name" type="text" placeholder="e.g., Priya Sharma" />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label>Incident Location</label>
+        <div class="btn-row">
+          <button id="qr-gps-btn" type="button" class="btn btn-primary btn-sm">Use My GPS</button>
+          <select id="qr-landmark-select" aria-label="Quick Landmark">
+            <option value="">-- Pick Sample Bengaluru Location --</option>
+            <option value="13.1007,77.5963|Yelahanka Old Town Lake">Yelahanka Old Town Lake</option>
+            <option value="13.1339,77.5674|BMSIT&M Campus, Yelahanka">BMSIT&amp;M Campus, Yelahanka</option>
+            <option value="13.0358,77.5970|Hebbal Flyover & Lake">Hebbal Flyover &amp; Lake</option>
+            <option value="13.0285,77.5197|Peenya Industrial Area">Peenya Industrial Area</option>
+            <option value="13.0767,77.5972|Jakkur Aerodrome">Jakkur Aerodrome</option>
+          </select>
+        </div>
+        <div class="form-row-3">
+          <input id="qr-lat" type="number" step="0.000001" value="13.1025" required aria-label="Latitude" />
+          <input id="qr-lng" type="number" step="0.000001" value="77.5948" required aria-label="Longitude" />
+          <input id="qr-address" type="text" value="Yelahanka Old Town" required aria-label="Address" />
+        </div>
+      </div>
+
+      <div class="voice-recorder-box">
+        <div class="voice-rec-header">
+          <strong>Record Customer / Citizen Voice Emergency</strong>
+          <span id="dash-rec-timer" class="rec-timer">00:00</span>
+        </div>
+        <p id="dash-rec-status" class="hint-text" style="margin:4px 0 8px;">Click Start Recording to record your emergency voice report.</p>
+        <div class="btn-row">
+          <button id="dash-rec-start" type="button" class="btn btn-danger btn-sm">Start Recording</button>
+          <button id="dash-rec-stop" type="button" class="btn btn-outline btn-sm" disabled>Stop Recording</button>
+          <button id="dash-rec-clear" type="button" class="btn btn-outline btn-sm hidden">Clear Audio</button>
+        </div>
+        <audio id="dash-rec-audio" controls class="hidden" style="width:100%;margin-top:6px;"></audio>
+      </div>
+
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="qr-people">People Affected</label>
+          <input id="qr-people" type="number" min="1" max="500" value="3" required />
+        </div>
+        <div class="form-group">
+          <label for="qr-severity">Severity (1–5)</label>
+          <input id="qr-severity" type="number" min="1" max="5" value="4" required />
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="qr-description">Emergency Details / Auto-Transcript</label>
+        <textarea id="qr-description" rows="2" required placeholder="Describe emergency or record audio above..."></textarea>
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-danger btn-lg">Submit Emergency Report</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/socket.io/socket.io.js"></script>
   <script src="/js/api.js"></script>
+  <script src="/js/voiceRecorder.js"></script>
   <script src="/js/mapManager.js"></script>
+  <script src="/js/rescueTrackingModule.js"></script>
   <script src="/js/citizenModule.js"></script>
   <script src="/js/coordinatorModule.js"></script>
   <script src="/js/simulationModule.js"></script>

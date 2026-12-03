@@ -1,5 +1,6 @@
 (function () {
   let autoTrackTimer = null;
+  let socket = null;
 
   function showToast(message, type = 'info') {
     const region = document.getElementById('toast-region');
@@ -63,6 +64,9 @@
       window.CrisisWeaveCoordinator.renderSupplies(supplies);
       window.CrisisWeaveCitizen.renderRecentReports(reports);
       window.CrisisWeaveMap.renderData({ zones, reports, teams, supplies });
+      if (window.CrisisWeaveTracking) {
+        window.CrisisWeaveTracking.updateData({ teams, zones, reports });
+      }
     } catch (err) {
       if (!window.CrisisWeaveAPI.isOffline()) {
         showToast(`Refresh error: ${err.message}`, 'error');
@@ -82,7 +86,27 @@
   }
 
   async function bootstrap() {
-    window.CrisisWeaveMap.initMap('google_roadmap');
+    window.CrisisWeaveMap.initMap('osm_standard');
+
+    // Initialize Socket.IO real-time channel
+    const socketBadge = document.getElementById('socket-status-badge');
+    if (typeof window.io === 'function') {
+      socket = window.io();
+      socket.on('connect', () => {
+        if (socketBadge) {
+          socketBadge.textContent = 'Socket.IO Live';
+          socketBadge.className = 'badge badge-success';
+        }
+      });
+      socket.on('disconnect', () => {
+        if (socketBadge) {
+          socketBadge.textContent = 'Reconnecting...';
+          socketBadge.className = 'badge badge-HIGH';
+        }
+      });
+    } else if (socketBadge) {
+      socketBadge.textContent = 'REST Polling';
+    }
 
     // Navigation tabs
     document.querySelectorAll('.nav-tab').forEach((btn) => {
@@ -215,6 +239,13 @@
 
     window.CrisisWeaveCitizen.initCitizenModule(refreshAllData, showToast);
     window.CrisisWeaveCoordinator.initCoordinatorModule(refreshAllData, showToast);
+    if (window.CrisisWeaveTracking) {
+      window.CrisisWeaveTracking.initRescueTrackingModule({
+        socket,
+        onRefresh: refreshAllData,
+        showToast
+      });
+    }
     await window.CrisisWeaveSim.initSimulationModule(showToast);
     window.CrisisWeaveAdmin.initAdminModule(refreshAllData, showToast);
 

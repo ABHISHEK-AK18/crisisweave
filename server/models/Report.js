@@ -41,6 +41,14 @@ const ReportSchema = new mongoose.Schema({
     syncedAt: { type: Date },
     clientQueueId: { type: String, default: '' }
   },
+  voiceRecording: {
+    hasAudio: { type: Boolean, default: false },
+    mimeType: { type: String, default: '' },
+    durationSeconds: { type: Number, default: 0 },
+    transcript: { type: String, default: '' },
+    audioDataUrl: { type: String, default: '' },
+    recordedAt: { type: Date, default: null }
+  },
   clusterId: { type: mongoose.Schema.Types.ObjectId, ref: 'AffectedZone', default: null },
   isDuplicate: { type: Boolean, default: false },
   duplicateOf: { type: mongoose.Schema.Types.ObjectId, ref: 'Report', default: null },
