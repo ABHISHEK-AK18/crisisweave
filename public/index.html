@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CrisisWeave — Community Crisis Simulation &amp; Response Intelligence</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="" />
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main workspace</a>
+
+  <!-- Top Command Header -->
+  <header class="app-header" role="banner">
+    <div class="brand-block">
+      <div class="brand-logo" aria-hidden="true">CW</div>
+      <div>
+        <h1>CrisisWeave</h1>
+        <p class="brand-subtitle">Community Crisis Simulation &amp; Response Intelligence &bull; BMSIT&amp;M CSE (SDG 11)</p>
+      </div>
+    </div>
+
+    <div class="header-controls">
+      <!-- External Weather Telemetry Pill -->
+      <div id="weather-pill" class="telemetry-pill" aria-live="polite" title="External Weather Data API">
+        <span class="pill-dot"></span>
+        <span id="weather-summary">Weather: Loading...</span>
+      </div>
+
+      <!-- Offline Store-and-Forward Control -->
+      <button id="toggle-offline-btn" type="button" class="btn btn-outline btn-sm" aria-pressed="false" title="Simulate network outage to test store-and-forward queue">
+        <span id="network-status-dot" class="status-dot online"></span>
+        <span id="network-status-label">Online</span>
+      </button>
+
+      <button id="sync-outbox-btn" type="button" class="btn btn-warning btn-sm hidden" title="Sync offline queued reports to MongoDB">
+        Sync Outbox (<span id="outbox-count">0</span>)
+      </button>
+
+      <!-- Accessibility Controls -->
+      <button id="toggle-contrast-btn" type="button" class="btn btn-outline btn-sm" aria-pressed="false" title="Toggle WCAG high-contrast accessibility mode">
+        High Contrast
+      </button>
+      <button id="toggle-textsize-btn" type="button" class="btn btn-outline btn-sm" aria-pressed="false" title="Toggle large readable font mode">
+        A+ Text
+      </button>
+
+      <!-- Persona / Role Switcher (matches Fig. 1 Users Layer) -->
+      <div class="role-switcher">
+        <label for="role-select" class="sr-only">Active User Role</label>
+        <select id="role-select" aria-label="Active User Role">
+          <option value="Coordinator">Coordinator (Monitor &amp; Manage)</option>
+          <option value="Citizen">Citizen (Report Emergencies)</option>
+          <option value="Administrator">Administrator (Configure &amp; Oversee)</option>
+        </select>
+      </div>
+    </div>
+  </header>
+
+  <!-- Primary Navigation Tabs (matches Fig. 1 Web App Modules + Admin Panel) -->
+  <nav class="module-nav" aria-label="CrisisWeave Modules">
+    <button class="nav-tab active" data-tab="dashboard" type="button">
+      <span class="tab-badge">1</span> Response Dashboard &amp; Live Map
+    </button>
+    <button class="nav-tab" data-tab="reporting" type="button">
+      <span class="tab-badge">2</span> Citizen Reporting (Web + SMS)
+    </button>
+    <button class="nav-tab" data-tab="simulation" type="button">
+      <span class="tab-badge">3</span> Disaster Simulation Engine
+    </button>
+    <button class="nav-tab" data-tab="admin" type="button">
+      <span class="tab-badge">4</span> Admin Panel &amp; Audit Logs
+    </button>
+  </nav>
+
+  <!-- Live Toast Notification Region -->
+  <div id="toast-region" class="toast-region" aria-live="polite"></div>
+
+  <!-- Main Workspace -->
+  <main id="main-content" class="main-container">
+    <!-- Top KPI Strip -->
+    <section class="kpi-strip" aria-label="Live Operational Metrics">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Reports (MongoDB)</span>
+        <strong id="kpi-reports" class="kpi-value">0</strong>
+        <span id="kpi-duplicates" class="kpi-sub">0 duplicates merged</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Affected Zones</span>
+        <strong id="kpi-zones" class="kpi-value">0</strong>
+        <span id="kpi-critical" class="kpi-sub">0 critical priority</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Rescue Teams</span>
+        <strong id="kpi-teams" class="kpi-value">0</strong>
+        <span id="kpi-enroute" class="kpi-sub">0 en-route / on-site</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Human Overrides Logged</span>
+        <strong id="kpi-overrides" class="kpi-value">0</strong>
+        <span class="kpi-sub">Explainable coordinator control</span>
+      </div>
+    </section>
+
+    <!-- TAB 1: RESPONSE DASHBOARD, CLUSTERING, URGENCY & MAP TRACKING -->
+    <section id="tab-dashboard" class="tab-panel active" aria-label="Response Dashboard">
+      <div class="dashboard-grid">
+        <!-- Left Column: Interactive Map (Leaflet + Google Maps / OSM layers) -->
+        <div class="panel map-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Live Crisis &amp; Rescue Tracking Map</h2>
+              <p class="panel-desc">Affected zones, clustered reports, supply depots &amp; live rescue unit GPS tracking.</p>
+            </div>
+            <div class="map-toolbar">
+              <label for="map-layer-select" class="sr-only">Map Layer Provider</label>
+              <select id="map-layer-select" aria-label="Map Tile Provider">
+                <option value="google_roadmap">Google Maps (Street)</option>
+                <option value="google_hybrid">Google Maps (Hybrid Satellite)</option>
+                <option value="osm_standard">OpenStreetMap (Standard)</option>
+              </select>
+              <button id="advance-tracking-btn" type="button" class="btn btn-primary btn-sm">Step GPS Tracking</button>
+              <button id="auto-track-btn" type="button" class="btn btn-outline btn-sm" aria-pressed="false">Auto-Track: OFF</button>
+            </div>
+          </div>
+
+          <div class="map-search-row">
+            <input id="map-search-input" type="text" placeholder="Search Bengaluru landmark or address (Google/OSM Geocode)..." aria-label="Search location" />
+            <button id="map-search-btn" type="button" class="btn btn-outline btn-sm">Locate</button>
+            <button id="recluster-btn" type="button" class="btn btn-outline btn-sm">Re-Cluster &amp; Score</button>
+          </div>
+
+          <div id="main-map" class="leaflet-canvas" role="region" aria-label="CrisisWeave Interactive Map"></div>
+
+          <div class="map-legend">
+            <span><i class="legend-dot critical"></i> Critical Zone</span>
+            <span><i class="legend-dot high"></i> High Zone</span>
+            <span><i class="legend-dot medium"></i> Medium Zone</span>
+            <span><i class="legend-dot team"></i> Rescue Unit (Live GPS)</span>
+            <span><i class="legend-dot depot"></i> Supply Depot</span>
+            <span><i class="legend-dot dup"></i> Duplicate Report</span>
+          </div>
+        </div>
+
+        <!-- Right Column: Urgency Prioritization Queue + Clustering + Dispatch -->
+        <div class="panel queue-panel">
+          <div class="panel-header">
+            <div>
+              <h2>Prioritized Affected Zones</h2>
+              <p class="panel-desc">Every automated score is explainable and human-overridable.</p>
+            </div>
+            <button id="open-merge-btn" type="button" class="btn btn-outline btn-sm">Merge Zones</button>
+          </div>
+
+          <div id="merge-box" class="inline-drawer hidden">
+            <h4>Manual Zone Merge (Human Clustering Override)</h4>
+            <div class="form-row-2">
+              <select id="merge-primary-select" aria-label="Primary Zone"></select>
+              <select id="merge-secondary-select" aria-label="Secondary Zone"></select>
+            </div>
+            <input id="merge-reason-input" type="text" placeholder="Reason for merging zones..." />
+            <div class="btn-row">
+              <button id="confirm-merge-btn" type="button" class="btn btn-primary btn-sm">Confirm Merge</button>
+              <button id="cancel-merge-btn" type="button" class="btn btn-outline btn-sm">Cancel</button>
+            </div>
+          </div>
+
+          <div id="zones-list" class="scroll-stack" aria-live="polite"></div>
+        </div>
+      </div>
+
+      <!-- Bottom Row: Rescue Teams Tracking & Relief Supplies Inventory -->
+      <div class="two-col-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Rescue Teams &amp; Google Maps Tracking</h3>
+              <p class="panel-desc">Live GPS status, ETA, route progress, and one-click Google Maps directions.</p>
+            </div>
+          </div>
+          <div id="teams-list" class="cards-list"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Relief Supply Depots &amp; Accessibility Kits</h3>
+              <p class="panel-desc">Inventory automatically updates on dispatch; restockable by coordinators.</p>
+            </div>
+          </div>
+          <div id="supplies-list" class="cards-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: CITIZEN EMERGENCY REPORTING (WEB + SMS + OFFLINE QUEUE) -->
+    <section id="tab-reporting" class="tab-panel" aria-label="Citizen Emergency Reporting">
+      <div class="two-col-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Report an Emergency (Accessible Citizen Portal)</h2>
+              <p class="panel-desc">Simple 1-minute reporting. Location, time &amp; severity metadata are auto-captured (>=90%).</p>
+            </div>
+            <span id="auto-capture-badge" class="badge badge-success">Auto-Captured: 90%+ Fields</span>
+          </div>
+
+          <div class="subtab-bar">
+            <button id="mode-web-btn" type="button" class="subtab active">Web Form Report</button>
+            <button id="mode-sms-btn" type="button" class="subtab">SMS Gateway Simulator</button>
+          </div>
+
+          <!-- Web Emergency Form -->
+          <form id="citizen-report-form" class="stacked-form">
+            <div class="form-group">
+              <label>1. Emergency Type (Tap an icon)</label>
+              <div class="category-grid" id="category-picker">
+                <button type="button" class="cat-btn active" data-cat="flood">Flood / Waterlogging</button>
+                <button type="button" class="cat-btn" data-cat="trapped">People Trapped</button>
+                <button type="button" class="cat-btn" data-cat="medical">Medical Emergency</button>
+                <button type="button" class="cat-btn" data-cat="fire">Fire / Smoke</button>
+                <button type="button" class="cat-btn" data-cat="landslide">Landslide / Collapse</button>
+                <button type="button" class="cat-btn" data-cat="road_blocked">Road Blocked</button>
+              </div>
+              <input type="hidden" id="report-category" value="flood" />
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="report-name">Your Name (Optional)</label>
+                <input id="report-name" type="text" placeholder="e.g., Kavitha M" />
+              </div>
+              <div class="form-group">
+                <label for="report-phone">Phone Number</label>
+                <input id="report-phone" type="tel" placeholder="+91-98450..." />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>2. Location (Auto-GPS or Pick Landmark / Map)</label>
+              <div class="btn-row">
+                <button id="detect-gps-btn" type="button" class="btn btn-primary btn-sm">Use My GPS Location</button>
+                <select id="preset-landmark-select" aria-label="Quick Landmark Selector">
+                  <option value="">-- Quick Bengaluru Landmark --</option>
+                  <option value="13.1339,77.5674|BMSIT&M Campus, Yelahanka">BMSIT&amp;M Campus, Yelahanka</option>
+                  <option value="13.1007,77.5963|Yelahanka Old Town Lake">Yelahanka Old Town Lake</option>
+                  <option value="13.0358,77.5970|Hebbal Flyover & Lake">Hebbal Flyover &amp; Lake</option>
+                  <option value="13.0285,77.5197|Peenya Industrial Area">Peenya Industrial Area</option>
+                  <option value="13.0767,77.5972|Jakkur Aerodrome">Jakkur Aerodrome</option>
+                </select>
+              </div>
+              <div class="form-row-3">
+                <input id="report-lat" type="number" step="0.000001" value="13.1014" required aria-label="Latitude" />
+                <input id="report-lng" type="number" step="0.000001" value="77.5961" required aria-label="Longitude" />
+                <input id="report-address" type="text" value="Yelahanka Old Town Lake" placeholder="Address / Landmark" aria-label="Address" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="report-people">Estimated People Affected</label>
+                <input id="report-people" type="number" min="1" max="500" value="4" required />
+              </div>
+              <div class="form-group">
+                <label for="report-severity">Urgency / Severity (1 Low – 5 Life-Threatening)</label>
+                <input id="report-severity" type="range" min="1" max="5" value="4" />
+                <span id="severity-label" class="hint-text">Level 4 / 5 (High Urgency)</span>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>3. Accessibility &amp; Social Inclusion Needs (Prioritizes Vulnerable Groups)</label>
+              <div class="checkbox-grid">
+                <label><input type="checkbox" id="acc-elderly" /> Elderly Residents</label>
+                <label><input type="checkbox" id="acc-children" /> Children / Infants</label>
+                <label><input type="checkbox" id="acc-mobility" /> Wheelchair / Mobility Aid</label>
+                <label><input type="checkbox" id="acc-medical" /> Oxygen / Dialysis / Medical Need</label>
+                <label><input type="checkbox" id="acc-sensory" /> Visual / Hearing Impairment</label>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="report-description">4. Describe the Problem Clearly</label>
+              <textarea id="report-description" rows="3" required placeholder="Example: Ground floor flooded up to 4 feet, elderly couple needs evacuation boat."></textarea>
+            </div>
+
+            <button type="submit" class="btn btn-danger btn-lg">Submit Emergency Report</button>
+          </form>
+
+          <!-- SMS Gateway Simulator -->
+          <form id="sms-report-form" class="stacked-form hidden">
+            <div class="info-callout">
+              <strong>Low-Bandwidth SMS Fallback:</strong> Citizens in low-connectivity areas can text structured or plain keywords. CrisisWeave auto-extracts hazard type, coordinates/landmark, headcount, and vulnerability tags.
+            </div>
+            <div class="form-group">
+              <label for="sms-phone">Sender Mobile Number</label>
+              <input id="sms-phone" type="tel" value="+91-9845077112" required />
+            </div>
+            <div class="form-group">
+              <label for="sms-body">Incoming SMS Message</label>
+              <textarea id="sms-body" rows="3" required>HELP FLOOD 13.1018,77.5955 5 people trapped elderly wheelchair near Yelahanka Lake</textarea>
+            </div>
+            <div class="btn-row">
+              <button id="preview-sms-btn" type="button" class="btn btn-outline btn-sm">Preview Auto-Parsed Fields</button>
+              <button type="button" class="btn btn-outline btn-sm sms-sample-btn" data-sms="URGENT FIRE Peenya Industrial Area 7 workers injured heavy smoke">Sample Fire SMS</button>
+              <button type="button" class="btn btn-outline btn-sm sms-sample-btn" data-sms="MEDICAL 13.0358,77.5970 elderly dialysis patient stranded Hebbal">Sample Medical SMS</button>
+            </div>
+            <pre id="sms-preview-output" class="code-preview">Click "Preview Auto-Parsed Fields" to inspect extracted metadata.</pre>
+            <button type="submit" class="btn btn-primary btn-lg">Send via SMS Gateway</button>
+          </form>
+        </div>
+
+        <!-- Right Column: Offline Store-and-Forward Queue + Recent Citizen Reports -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h3>Offline Store-and-Forward Queue &amp; Live Feed</h3>
+              <p class="panel-desc">Reports submitted during network outages persist locally and sync automatically with zero data loss.</p>
+            </div>
+          </div>
+
+          <div id="offline-queue-card" class="outbox-card">
+            <div class="outbox-header">
+              <strong>Local Store-and-Forward Outbox: <span id="outbox-card-count">0</span> pending</strong>
+              <button id="manual-sync-btn" type="button" class="btn btn-warning btn-sm">Sync Now</button>
+            </div>
+            <p class="hint-text">Tip: Click <strong>Online / Offline</strong> in the top bar to simulate a disaster network blackout, submit reports, then restore connectivity to verify zero data loss.</p>
+            <ul id="outbox-items-list" class="outbox-list"></ul>
+          </div>
+
+          <h4 class="section-subtitle">Recent Incoming Reports (MongoDB)</h4>
+          <div id="recent-reports-list" class="scroll-stack compact"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: DISASTER SIMULATION ENGINE -->
+    <section id="tab-simulation" class="tab-panel" aria-label="Disaster Simulation Engine">
+      <div class="two-col-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Cellular Automaton &amp; Multi-Agent Rescue Simulator</h2>
+              <p class="panel-desc">Models hazard spread &amp; rescue deployment across flood, fire, and landslide scenarios vs. a manual baseline.</p>
+            </div>
+          </div>
+
+          <form id="simulation-form" class="stacked-form">
+            <div class="form-group">
+              <label for="sim-scenario">Disaster Scenario</label>
+              <select id="sim-scenario"></select>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="sim-strategy">Dispatch Strategy</label>
+                <select id="sim-strategy">
+                  <option value="crisisweave_prioritized">CrisisWeave Prioritized (Cluster + Urgency)</option>
+                  <option value="manual_baseline">Manual Baseline (FIFO Unclustered)</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="sim-bias">Wind / Terrain Spread Bias</label>
+                <select id="sim-bias">
+                  <option value="south_east">South-East</option>
+                  <option value="east">East</option>
+                  <option value="south">South</option>
+                  <option value="west">West</option>
+                  <option value="north">North</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="sim-spread">Spread Rate (0.1–0.8)</label>
+                <input id="sim-spread" type="number" step="0.01" min="0.1" max="0.8" value="0.36" />
+              </div>
+              <div class="form-group">
+                <label for="sim-teams">Rescue Teams</label>
+                <input id="sim-teams" type="number" min="1" max="8" value="4" />
+              </div>
+              <div class="form-group">
+                <label for="sim-threshold">Target Threshold (min)</label>
+                <input id="sim-threshold" type="number" min="5" max="60" value="18" />
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-lg">Run Simulation &amp; Compare Baseline</button>
+          </form>
+
+          <div class="sim-playback-bar">
+            <button id="sim-play-btn" type="button" class="btn btn-outline btn-sm">Play</button>
+            <input id="sim-tick-slider" type="range" min="0" max="17" value="0" aria-label="Simulation Timeline Tick" />
+            <span id="sim-tick-label" class="hint-text">Tick 0 (0 min)</span>
+          </div>
+
+          <div id="sim-grid" class="ca-grid" role="img" aria-label="Cellular Automaton Disaster Simulation Grid"></div>
+          <div class="map-legend">
+            <span><i class="legend-dot sim-safe"></i> Safe</span>
+            <span><i class="legend-dot sim-low"></i> Low Hazard</span>
+            <span><i class="legend-dot sim-mod"></i> Spreading</span>
+            <span><i class="legend-dot sim-crit"></i> Critical Trapped</span>
+            <span><i class="legend-dot sim-rescued"></i> Contained / Rescued</span>
+            <span><i class="legend-dot team"></i> Rescue Agent</span>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Quantitative Evaluation vs. Manual Baseline</h2>
+              <p class="panel-desc">Measures reduction in report-to-dispatch time &amp; high-urgency zone coverage (Objective 6).</p>
+            </div>
+            <button id="export-sim-btn" type="button" class="btn btn-outline btn-sm">Export JSON</button>
+          </div>
+
+          <div id="sim-metrics-summary" class="sim-metrics-grid">
+            <div class="metric-box"><span class="kpi-label">Run a simulation to view comparative metrics.</span></div>
+          </div>
+
+          <h4 class="section-subtitle">Per-Zone Dispatch &amp; Arrival Comparison</h4>
+          <div class="table-wrap">
+            <table class="data-table" id="sim-comparison-table">
+              <thead>
+                <tr>
+                  <th>Zone</th>
+                  <th>Urgency</th>
+                  <th>CrisisWeave Dispatch</th>
+                  <th>Manual Baseline</th>
+                  <th>Arrival (Threshold)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+
+          <h4 class="section-subtitle">Saved Simulation Runs (MongoDB)</h4>
+          <div id="sim-history-list" class="cards-list"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: ADMIN PANEL & EXPLAINABLE AUDIT LOGS -->
+    <section id="tab-admin" class="tab-panel" aria-label="Admin Panel">
+      <div class="two-col-grid">
+        <!-- Configure System & Manage Users -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>System Configuration (Admin Panel)</h2>
+              <p class="panel-desc">Adjust clustering radius, urgency formula weights, and external service modes.</p>
+            </div>
+            <button id="reset-demo-btn" type="button" class="btn btn-danger btn-sm">Reset Demo Data</button>
+          </div>
+
+          <form id="admin-config-form" class="stacked-form">
+            <div class="form-row-3">
+              <div class="form-group">
+                <label for="cfg-cluster-radius">Cluster Radius (km)</label>
+                <input id="cfg-cluster-radius" type="number" step="0.1" min="0.1" max="10" />
+              </div>
+              <div class="form-group">
+                <label for="cfg-dup-radius">Duplicate Radius (km)</label>
+                <input id="cfg-dup-radius" type="number" step="0.05" min="0.05" max="2" />
+              </div>
+              <div class="form-group">
+                <label for="cfg-dup-window">Duplicate Window (min)</label>
+                <input id="cfg-dup-window" type="number" step="5" min="5" max="360" />
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label>Urgency Score Weights (Category / Density / Elapsed / Accessibility / Weather)</label>
+              <div class="form-row-5">
+                <input id="cfg-w-cat" type="number" step="0.01" min="0" max="1" aria-label="Category Weight" title="Category Weight" />
+                <input id="cfg-w-den" type="number" step="0.01" min="0" max="1" aria-label="Density Weight" title="Density Weight" />
+                <input id="cfg-w-ela" type="number" step="0.01" min="0" max="1" aria-label="Elapsed Time Weight" title="Elapsed Time Weight" />
+                <input id="cfg-w-acc" type="number" step="0.01" min="0" max="1" aria-label="Accessibility Weight" title="Accessibility Weight" />
+                <input id="cfg-w-wea" type="number" step="0.01" min="0" max="1" aria-label="Weather Weight" title="Weather Weight" />
+              </div>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group">
+                <label for="cfg-weather-mode">External Weather Service Mode</label>
+                <select id="cfg-weather-mode">
+                  <option value="live_with_fallback">Open-Meteo Live + Local Fallback</option>
+                  <option value="simulated_monsoon">Simulated Heavy Monsoon</option>
+                  <option value="simulated_dry">Simulated Dry Heat / Fire Risk</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="cfg-map-layer">Default Map Provider</label>
+                <select id="cfg-map-layer">
+                  <option value="google_roadmap">Google Maps (Street)</option>
+                  <option value="google_hybrid">Google Maps (Hybrid)</option>
+                  <option value="osm_standard">OpenStreetMap</option>
+                </select>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary">Save Config &amp; Recalculate Zones</button>
+          </form>
+
+          <hr class="divider" />
+          <h3>Manage Users (Citizens, Coordinators, Administrators)</h3>
+          <form id="add-user-form" class="inline-form">
+            <input id="new-user-name" type="text" placeholder="Full Name" required />
+            <select id="new-user-role">
+              <option value="Citizen">Citizen</option>
+              <option value="Coordinator">Coordinator</option>
+              <option value="Administrator">Administrator</option>
+            </select>
+            <input id="new-user-ward" type="text" placeholder="Ward / Department" />
+            <button type="submit" class="btn btn-outline btn-sm">Add User</button>
+          </form>
+          <div id="users-list" class="cards-list"></div>
+        </div>
+
+        <!-- Audit Logs & External Service Health -->
+        <div class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Explainable Decision &amp; Override Audit Trail</h2>
+              <p class="panel-desc">Every automated action and human coordinator override stored in MongoDB.</p>
+            </div>
+            <label class="toggle-chip">
+              <input type="checkbox" id="filter-overrides-only" /> Human Overrides Only
+            </label>
+          </div>
+
+          <div id="cloud-health-box" class="info-callout">Loading backend &amp; MongoDB health...</div>
+          <div id="audit-logs-list" class="scroll-stack"></div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Dispatch & Recommendation Modal -->
+  <dialog id="dispatch-modal" class="cw-dialog" aria-labelledby="dispatch-modal-title">
+    <form method="dialog" id="dispatch-form">
+      <div class="dialog-header">
+        <h3 id="dispatch-modal-title">Recommend &amp; Dispatch Rescue Team</h3>
+        <button type="button" id="close-dispatch-modal" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <div id="dispatch-zone-summary" class="info-callout"></div>
+
+      <div class="form-group">
+        <label for="dispatch-team-select">Select Rescue Team (Top Match Pre-Selected — Overridable)</label>
+        <select id="dispatch-team-select"></select>
+        <div id="dispatch-recommendations-list" class="rec-list"></div>
+      </div>
+
+      <div class="form-group">
+        <label>Allocate Relief Supplies</label>
+        <div id="dispatch-supplies-picker" class="supplies-picker"></div>
+      </div>
+
+      <div class="form-group">
+        <label for="dispatch-override-note">Coordinator Note / Override Justification (Optional)</label>
+        <input id="dispatch-override-note" type="text" placeholder="Explain tactical decision if overriding recommended unit..." />
+      </div>
+
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Confirm Dispatch</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Urgency Override Modal -->
+  <dialog id="override-modal" class="cw-dialog" aria-labelledby="override-modal-title">
+    <form method="dialog" id="override-form">
+      <div class="dialog-header">
+        <h3 id="override-modal-title">Human Coordinator Urgency Override</h3>
+        <button type="button" id="close-override-modal" class="btn btn-outline btn-sm">Close</button>
+      </div>
+      <p id="override-zone-info" class="panel-desc"></p>
+      <div class="form-row-2">
+        <div class="form-group">
+          <label for="override-score-input">New Urgency Score (1–100)</label>
+          <input id="override-score-input" type="number" min="1" max="100" required />
+        </div>
+        <div class="form-group">
+          <label for="override-level-select">Urgency Tier</label>
+          <select id="override-level-select">
+            <option value="CRITICAL">CRITICAL</option>
+            <option value="HIGH">HIGH</option>
+            <option value="MEDIUM">MEDIUM</option>
+            <option value="LOW">LOW</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label for="override-reason-input">Justification (Logged in Audit Trail)</label>
+        <textarea id="override-reason-input" rows="2" required placeholder="e.g., Field radio confirms elderly care home nearby needs immediate priority."></textarea>
+      </div>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary">Apply Human Override</button>
+        <button type="button" id="restore-auto-score-btn" class="btn btn-outline">Restore Automated Score</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+  <script src="/js/api.js"></script>
+  <script src="/js/mapManager.js"></script>
+  <script src="/js/citizenModule.js"></script>
+  <script src="/js/coordinatorModule.js"></script>
+  <script src="/js/simulationModule.js"></script>
+  <script src="/js/adminModule.js"></script>
+  <script src="/js/app.js"></script>
+</body>
+</html>
